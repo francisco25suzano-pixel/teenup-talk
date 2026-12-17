@@ -1,0 +1,1542 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TeenUp Talk! - CNA AI English Coach</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #f4f5f9;
+      min-height: 100vh;
+    }
+    .unit-card {
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .unit-card:hover:not(.locked) {
+      transform: translateY(-3px);
+      box-shadow: 0 12px 24px -8px rgba(79, 70, 229, 0.16);
+    }
+    .mentor-banner {
+      background: linear-gradient(95deg, #312e81 0%, #4338ca 52%, #6d28d9 100%);
+    }
+    .daily-banner {
+      background: linear-gradient(95deg, #f97316 0%, #fb7185 55%, #f59e0b 100%);
+    }
+    .active-tab {
+      background: linear-gradient(90deg, #4f46e5 0%, #7c3aed 100%);
+      color: #ffffff;
+      box-shadow: 0 6px 14px -4px rgba(79, 70, 229, 0.45);
+    }
+    .ai-msg-wrap {
+      position: relative;
+    }
+    .ai-translation-popup {
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(4px);
+      transition: all 0.2s ease;
+      pointer-events: none;
+    }
+    .ai-msg-wrap:hover .ai-translation-popup {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+    .reading-sentence {
+      transition: all 0.25s ease;
+    }
+    .reading-sentence.pending {
+      color: #64748b;
+      font-weight: 500;
+    }
+    .reading-sentence.active {
+      color: #0f172a;
+      font-weight: 800;
+      background-color: #eef2ff;
+      border-left: 5px solid #4f46e5;
+      padding: 0.75rem 1rem;
+      border-radius: 0.75rem;
+    }
+    .reading-sentence.error {
+      color: #dc2626 !important;
+      font-weight: 800;
+      background-color: #fef2f2;
+      border-left: 5px solid #dc2626;
+      padding: 0.75rem 1rem;
+      border-radius: 0.75rem;
+    }
+    .reading-sentence.done {
+      color: #059669;
+      font-weight: 700;
+      background-color: #ecfdf5;
+      border-left: 5px solid #10b981;
+      padding: 0.5rem 1rem;
+      border-radius: 0.75rem;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased pb-20">
+  <!-- Top Bar -->
+  <header class="bg-white border-b border-slate-200/80 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-purple-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/25 text-lg font-bold">
+          💬
+        </div>
+        <div>
+          <h1 class="font-extrabold text-base leading-tight text-slate-900">TeenUp Talk!</h1>
+          <p class="text-[11px] font-medium text-slate-500">Bernardo • CNA Teen Up</p>
+        </div>
+      </div>
+
+      <nav class="flex flex-wrap items-center gap-1.5">
+        <button onclick="switchTab('missions')" id="tab-missions" class="tab-btn active-tab px-4 py-2 rounded-full text-xs font-bold transition flex items-center gap-1.5">💬 Missões & Conversas</button>
+        <button onclick="switchTab('pronunciation')" id="tab-pronunciation" class="tab-btn px-3.5 py-2 rounded-full text-xs font-semibold text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5">🎙️ Treino de Pronúncia</button>
+        <button onclick="switchTab('quickread')" id="tab-quickread" class="tab-btn px-3.5 py-2 rounded-full text-xs font-semibold text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5">📖 Leitura em Voz Alta</button>
+        <button onclick="switchTab('xp')" id="tab-xp" class="tab-btn px-3.5 py-2 rounded-full text-xs font-semibold text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5">🏆 Conquistas & XP</button>
+        <button onclick="switchTab('parents')" id="tab-parents" class="tab-btn px-3.5 py-2 rounded-full text-xs font-semibold text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5">📊 Dashboard dos Pais</button>
+      </nav>
+
+      <div class="flex items-center gap-2 text-xs font-bold">
+        <button onclick="openDailyUnit()" class="px-3 py-1.5 rounded-full bg-orange-50 text-orange-600 border border-orange-200 hover:bg-orange-100 transition flex items-center gap-1">🎯 Aula do Dia</button>
+        <span class="px-3 py-1.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-1">🔥 <span id="stat-streak">1</span> dia</span>
+        <span class="px-3 py-1.5 rounded-full bg-yellow-50 text-yellow-700 border border-yellow-200 flex items-center gap-1">⭐ <span id="stat-xp">150</span> XP</span>
+        <span class="px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center gap-1">⚡ LV <span id="stat-level">2</span></span>
+      </div>
+    </div>
+  </header>
+
+  <div class="max-w-5xl mx-auto px-4 pt-6 space-y-5">
+
+    <!-- MISSIONS TAB -->
+    <main id="view-missions" class="space-y-5">
+      <!-- Mentor Card -->
+      <section class="mentor-banner rounded-3xl text-white p-6 sm:px-8 shadow-lg shadow-indigo-900/15 relative overflow-hidden">
+        <div class="absolute -right-10 -bottom-10 w-44 h-44 rounded-full bg-purple-400/20 blur-2xl"></div>
+        <div class="relative flex items-center gap-5">
+          <div class="w-16 h-16 shrink-0 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center text-4xl shadow-inner">🤖</div>
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-widest text-indigo-200 mb-1">Mentor IA • Orientação Diária</p>
+            <h2 class="text-xl sm:text-2xl font-extrabold mb-1">"Oi, Bernardo! Estou orientando seus passos hoje."</h2>
+            <p class="text-xs sm:text-sm text-indigo-100/90 max-w-3xl leading-relaxed">
+              Para dominar o nível <strong>CNA Teen Up</strong>, tente usar <strong>frases completas</strong> e complete as <strong>4 etapas</strong> de cada conversa: Abertura, Detalhes, Imprevisto e Fechamento. Respostas rápidas com fala automática e clara em inglês!
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Daily Lesson Banner -->
+      <section id="daily-banner" class="daily-banner rounded-3xl text-white p-6 sm:px-8 shadow-lg shadow-orange-500/20 flex flex-wrap items-center justify-between gap-4 relative overflow-hidden">
+        <div class="flex items-center gap-5">
+          <div id="daily-icon-box" class="w-16 h-16 shrink-0 rounded-2xl bg-white/20 border border-white/25 flex items-center justify-center text-4xl shadow-inner">🎬</div>
+          <div>
+            <span class="inline-block text-[11px] font-bold uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full mb-1.5">Aula Pendente do Dia</span>
+            <h3 id="daily-title" class="text-xl sm:text-2xl font-extrabold leading-tight">Unit 3: Making Weekend Plans with Friends</h3>
+            <p id="daily-desc" class="text-xs sm:text-sm text-white/95 mt-1 max-w-xl leading-relaxed">Combinar cinema ou fliperama para sábado, discutir detalhes, lidar com imprevisto e marcar horário e local. Complete as 4 etapas para ganhar +50 XP!</p>
+          </div>
+        </div>
+        <button onclick="openDailyUnit()" class="px-6 py-3 rounded-full bg-white/25 hover:bg-white/35 backdrop-blur border border-white/40 text-white font-extrabold text-sm shadow-sm transition flex items-center gap-2">
+          Iniciar Conversa <span>▶</span>
+        </button>
+      </section>
+
+      <!-- Units Grid -->
+      <section class="space-y-4 pt-1">
+        <div class="flex items-center justify-between px-1">
+          <h3 class="font-extrabold text-slate-900 text-base sm:text-lg">Todas as Aulas e Conversas do CNA <span class="font-semibold text-slate-500 text-sm">(8 unidades disponíveis)</span></h3>
+        </div>
+        <div id="units-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </section>
+    </main>
+
+    <!-- CHAT VIEW -->
+    <section id="view-chat" class="hidden space-y-4">
+      <div class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div id="chat-icon" class="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-3xl">🎬</div>
+          <div>
+            <h2 id="chat-unit-title" class="font-extrabold text-slate-900 text-base sm:text-lg">Unit 3: Making Weekend Plans with Friends</h2>
+            <p id="chat-unit-goal" class="text-xs font-semibold text-indigo-600">Objetivo: Combinar atividade, horário e local</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="auto-speak-btn" onclick="toggleAutoSpeak()" class="px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold transition">🔊 Voz Automática: ON</button>
+          <button onclick="closeChat()" class="px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">← Voltar ao Menu</button>
+        </div>
+      </div>
+
+      <!-- 4-Step Tracker -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between mb-2.5">
+          <span class="text-xs font-extrabold text-slate-700">Progresso da Missão (4 Etapas)</span>
+          <span id="stage-counter" class="text-xs font-bold text-indigo-600">Etapa 1 de 4</span>
+        </div>
+        <div id="stage-pills" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
+      </div>
+
+      <!-- Messages -->
+      <div class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-4">
+        <div id="chat-messages" class="space-y-3 max-h-[380px] overflow-y-auto pr-1"></div>
+
+        <!-- Quick Hints -->
+        <div id="hints-box" class="bg-indigo-50/80 border border-indigo-100 rounded-2xl p-3.5 space-y-2">
+          <span class="text-xs font-bold text-indigo-800 block">💡 Dica rápida (clique para usar uma frase completa):</span>
+          <div id="hints-list" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- Completion Box -->
+        <div id="complete-feedback" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2"></div>
+
+        <!-- Input Bar -->
+        <form onsubmit="handleSendMessage(event)" class="flex items-center gap-2 pt-1">
+          <input id="chat-input" type="text" placeholder="Digite sua resposta em inglês (use frase completa)..." class="flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button type="button" onclick="startVoiceInput()" title="Falar em inglês" class="w-11 h-11 rounded-2xl bg-slate-100 hover:bg-indigo-100 text-slate-700 flex items-center justify-center transition">🎙️</button>
+          <button type="submit" class="px-5 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-sm shadow-md hover:opacity-95 transition">Enviar ➤</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- PRONUNCIATION TAB -->
+    <section id="view-pronunciation" class="hidden space-y-4">
+      <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm">
+        <h2 class="text-xl font-extrabold text-slate-900 mb-1">🎙️ Treino de Pronúncia</h2>
+        <p class="text-xs sm:text-sm text-slate-500 mb-4">Ouça cada frase-chave no idioma original e pratique em voz alta quantas vezes quiser.</p>
+        <div id="pronunciation-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- QUICK READING ALOUD TAB -->
+    <section id="view-quickread" class="hidden space-y-4">
+      <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-extrabold text-slate-900 mb-1">📖 Leitura em Voz Alta (Temas Variados)</h2>
+            <p class="text-xs sm:text-sm text-slate-500">Escolha um tema abaixo ou sorteie um texto curto. O pop-up grande abrirá com microfone automático, destaque em negrito e correção em tempo real.</p>
+          </div>
+          <button type="button" onclick="openRandomQuickRead()" class="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs sm:text-sm font-extrabold shadow-md hover:opacity-95 transition flex items-center gap-2">
+            🎲 Sortear Texto
+          </button>
+        </div>
+        <div id="quickread-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- XP & ACHIEVEMENTS TAB -->
+    <section id="view-xp" class="hidden space-y-4">
+      <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm">
+        <h2 class="text-xl font-extrabold text-slate-900 mb-1">🏆 Conquistas & XP</h2>
+        <p class="text-xs sm:text-sm text-slate-500 mb-4">Acompanhe sua evolução no TeenUp Talk!</p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+          <div class="rounded-2xl bg-indigo-50 p-4 border border-indigo-100">
+            <p class="text-xs font-bold text-indigo-600 uppercase">XP Total</p>
+            <p id="xp-card-total" class="text-3xl font-extrabold text-indigo-900 mt-1">150</p>
+          </div>
+          <div class="rounded-2xl bg-purple-50 p-4 border border-purple-100">
+            <p class="text-xs font-bold text-purple-600 uppercase">Nível Atual</p>
+            <p id="xp-card-level" class="text-3xl font-extrabold text-purple-900 mt-1">LV 2</p>
+          </div>
+          <div class="rounded-2xl bg-emerald-50 p-4 border border-emerald-100">
+            <p class="text-xs font-bold text-emerald-600 uppercase">Unidades Concluídas</p>
+            <p id="xp-card-units" class="text-3xl font-extrabold text-emerald-900 mt-1">2 / 5</p>
+          </div>
+        </div>
+        <div id="badges-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- PARENTS DASHBOARD TAB -->
+    <section id="view-parents" class="hidden space-y-4">
+      <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xl font-extrabold text-slate-900">📊 Dashboard dos Pais</h2>
+            <p class="text-xs sm:text-sm text-slate-500">Resumo do progresso do Bernardo no nível CNA Teen Up.</p>
+          </div>
+          <button onclick="resetProgress()" class="px-3.5 py-1.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold hover:bg-rose-100 transition">Resetar Progresso</button>
+        </div>
+        <div id="parents-summary" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-slate-400 pt-2 pb-4 flex flex-col sm:flex-row items-center justify-center gap-2">
+      <span>TeenUp Talk! • Desenvolvido para apoiar estudantes de inglês do CNA na prática de conversação diária.</span>
+      <span class="px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-500 font-mono text-[10px] font-semibold">v3.9</span>
+    </footer>
+  </div>
+
+  <!-- Floating Progress Badge (bottom right) -->
+  <div id="floating-progress" class="fixed bottom-4 right-4 bg-white border border-slate-200 shadow-lg rounded-2xl px-4 py-2.5 flex items-center gap-3 z-40">
+    <div id="fp-circle" class="w-10 h-10 rounded-full border-4 border-indigo-100 border-t-indigo-600 flex items-center justify-center text-[11px] font-extrabold text-indigo-700">40%</div>
+    <div class="leading-tight">
+      <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Progresso Diário</p>
+      <p id="fp-text" class="text-xs font-bold text-slate-800">Pendente: Unit 3</p>
+    </div>
+  </div>
+
+  <script>
+    const UNITS = [
+      {
+        id: 1,
+        icon: '🍔',
+        title: 'Unit 1: Ordering at a Fast Food Joint',
+        goal: 'Fazer um pedido completo',
+        desc: 'Peça seu combo, escolha a bebida, personalize o lanche e lide com um imprevisto no balcão.',
+        steps: [
+          {
+            label: '1. Abertura',
+            ai: 'Hi there! Welcome to Burger Palace! What can I get started for you today?',
+            pt: 'Olá! Bem-vindo ao Burger Palace! O que posso preparar para você hoje?',
+            hints: ['Hi! I would like a cheeseburger combo, please.', 'Hello! Can I order a chicken sandwich meal?']
+          },
+          {
+            label: '2. Detalhes',
+            ai: 'Awesome choice! Would you like small, medium, or large fries, and what drink?',
+            pt: 'Ótima escolha! Você gostaria de batata frita pequena, média ou grande, e qual bebida?',
+            hints: ['Medium fries and a large Coke, please.', 'I want large fries with no onions on the burger and an orange juice.']
+          },
+          {
+            label: '3. Imprevisto',
+            ai: 'Oops, we just ran out of orange juice/Coke! Would you like lemonade or iced tea instead?',
+            pt: 'Ops, acabou o suco de laranja/Coca! Você gostaria de limonada ou chá gelado no lugar?',
+            hints: ['No problem! I will take an iced tea instead, please.', 'That is okay, a lemonade sounds great!']
+          },
+          {
+            label: '4. Fechamento',
+            ai: 'Got it! That will be $12.50. Is it for here or to go?',
+            pt: 'Entendido! Vai dar $12,50. É para comer aqui ou para viagem?',
+            hints: ['It is for here, please. Here is the money, thank you!', 'To go, please. Thanks a lot and have a great day!']
+          }
+        ]
+      },
+      {
+        id: 2,
+        icon: '🛍️',
+        title: 'Unit 2: Shopping for Clothes at the Mall',
+        goal: 'Pedir tamanho médio e experimentar',
+        desc: 'Procure um moletom e tênis novos, peça tamanhos, cores e pergunte sobre o provador.',
+        steps: [
+          {
+            label: '1. Abertura',
+            ai: 'Hey! Welcome to Urban Style. Are you looking for anything special today?',
+            pt: 'Ei! Bem-vindo à Urban Style. Você está procurando algo em especial hoje?',
+            hints: ['Hi! I am looking for a new hoodie and some sneakers.', 'Hello! Can you help me find a black hoodie?']
+          },
+          {
+            label: '2. Detalhes',
+            ai: 'Nice! We have cool hoodies right over here. What size and color do you prefer?',
+            pt: 'Legal! Temos moletons bem bacanas bem aqui. Qual tamanho e cor você prefere?',
+            hints: ['I wear a medium size and I prefer dark blue or black.', 'Do you have this hoodie in size medium?']
+          },
+          {
+            label: '3. Imprevisto',
+            ai: 'Oh, the medium black hoodie just sold out! Would you like to try a gray one or a large size?',
+            pt: 'Ah, o moletom preto tamanho médio acabou de esgotar! Gostaria de provar um cinza ou tamanho grande?',
+            hints: ['Sure, I would like to try the gray one. Where is the fitting room?', 'Can I try the large size just to see how it fits?']
+          },
+          {
+            label: '4. Fechamento',
+            ai: 'The fitting room is right on your left. Let me know if you want to take it!',
+            pt: 'O provador fica logo à sua esquerda. Me avise se você quiser levar!',
+            hints: ['It fits really well! I will take it. How much is it?', 'Thank you for your help! I am going to pay at the register.']
+          }
+        ]
+      },
+      {
+        id: 3,
+        icon: '🎬',
+        title: 'Unit 3: Making Weekend Plans with Friends',
+        goal: 'Fechamento',
+        desc: 'Combinar cinema ou fliperama para sábado, discutir detalhes, lidar com imprevisto e marcar horário e local.',
+        steps: [
+          {
+            label: '1. Abertura',
+            ai: 'Hey Bernardo! How was your week? Do you want to go to the movies or the arcade this Saturday?',
+            pt: 'Ei Bernardo! Como foi sua semana? Você quer ir ao cinema ou ao fliperama neste sábado?',
+            hints: ['Hey! My week was great. I would love to go to the arcade!', 'Hi! It was good. Let us go to the movies this Saturday.']
+          },
+          {
+            label: '2. Detalhes',
+            ai: 'Cool! What kind of movie or arcade games do you want to play first?',
+            pt: 'Legal! Que tipo de filme ou jogos de fliperama você quer jogar primeiro?',
+            hints: ['I really want to watch the new action movie!', 'Let us play racing games and basketball at the arcade!']
+          },
+          {
+            label: '3. Imprevisto',
+            ai: 'Oh wait, I just checked and the 4 PM movie is sold out (and I need to be home by 7 PM)! What should we do?',
+            pt: 'Ah espera, acabei de ver e a sessão das 16h esgotou (e preciso estar em casa às 19h)! O que fazemos?',
+            hints: ['No worries! We can go at 2 PM or just hang out at the arcade.', 'That is fine! Let us go to the arcade at 3 PM so you get home in time.']
+          },
+          {
+            label: '4. Fechamento',
+            ai: 'That works perfectly! Where and what time should we meet on Saturday?',
+            pt: 'Funciona perfeitamente! Onde e que horas devemos nos encontrar no sábado?',
+            hints: ['Let us meet at the mall entrance at 2:30 PM. See you Saturday!', 'How about meeting in front of the arcade at 3 PM? Can not wait!']
+          }
+        ]
+      },
+      {
+        id: 4,
+        icon: '🎮',
+        title: 'Unit 4: Talking About Social Media & Hobbies',
+        goal: 'Explicar seus hobbies',
+        desc: 'Converse sobre games, vídeos, séries e tendências com um estudante de intercâmbio.',
+        steps: [
+          {
+            label: '1. Abertura',
+            ai: 'Hey! I heard you love video games and streaming shows. What do you usually do in your free time?',
+            pt: 'Ei! Ouvi dizer que você adora videogames e séries. O que você costuma fazer no tempo livre?',
+            hints: ['In my free time I love playing video games and watching series.', 'I usually watch funny videos and play online with my friends.']
+          },
+          {
+            label: '2. Detalhes',
+            ai: 'That sounds awesome! What is your favorite game or show right now, and why do you like it?',
+            pt: 'Parece incrível! Qual é o seu jogo ou série favorita agora, e por que você gosta?',
+            hints: ['My favorite game is really exciting because I can play with my team.', 'I like sci-fi shows because the stories are full of surprises.']
+          },
+          {
+            label: '3. Imprevisto',
+            ai: 'Wait, my Wi-Fi gets terrible during online matches! Do you also play offline games or have another hobby?',
+            pt: 'Espera, meu Wi-Fi fica péssimo em partidas online! Você também joga offline ou tem outro hobby?',
+            hints: ['Yes, I also enjoy skateboarding and listening to music.', 'Sure! When the internet is slow, I watch movies or hang out outside.']
+          },
+          {
+            label: '4. Fechamento',
+            ai: 'Sweet! Maybe we can play together this weekend when my internet is better!',
+            pt: 'Massa! Talvez possamos jogar juntos neste fim de semana quando minha internet estiver melhor!',
+            hints: ['For sure! Send me your username so we can play together.', 'Awesome! Let us definitely do that. Talk to you later!']
+          }
+        ]
+      },
+      {
+        id: 5,
+        icon: '✈️',
+        title: 'Unit 5: Airport Check-in & Baggage',
+        goal: 'Concluir o check-in',
+        desc: 'Faça o check-in para Nova York, escolha seu assento na janela e resolva a bagagem.',
+        steps: [
+          {
+            label: '1. Abertura',
+            ai: 'Good morning! Welcome to SkyAir. May I see your passport and ticket for New York, please?',
+            pt: 'Bom dia! Bem-vindo à SkyAir. Posso ver seu passaporte e passagem para Nova York, por favor?',
+            hints: ['Good morning! Here is my passport and my flight ticket.', 'Hello! I am checking in for the flight to New York.']
+          },
+          {
+            label: '2. Detalhes',
+            ai: 'Thank you! Would you prefer a window seat or an aisle seat today?',
+            pt: 'Obrigado! Você prefere um assento na janela ou no corredor hoje?',
+            hints: ['I would like a window seat, please, so I can see the view.', 'A window seat would be great, thank you!']
+          },
+          {
+            label: '3. Imprevisto',
+            ai: 'Oh, your suitcase is 2 kilograms overweight! Would you like to move something to your carry-on bag?',
+            pt: 'Ah, sua mala está 2 quilos acima do peso! Gostaria de passar algo para a bagagem de mão?',
+            hints: ['Yes, I can move my jacket and shoes to my backpack.', 'Oh, sorry! Let me take a few things out of my suitcase.']
+          },
+          {
+            label: '4. Fechamento',
+            ai: 'All set! Here is your boarding pass. Your flight leaves from Gate 14B at 10:30 AM. Have a safe flight!',
+            pt: 'Tudo pronto! Aqui está seu cartão de embarque. Seu voo sai do Portão 14B às 10h30. Boa viagem!',
+            hints: ['Thank you so much! I will head to Gate 14B right now.', 'Thanks for your help! Have a nice day!']
+          }
+        ]
+      },
+      {
+        id: 6,
+        icon: '🏫',
+        title: 'Unit 6: School Life & Favorite Subjects',
+        goal: 'Falar sobre rotina escolar e matérias',
+        desc: 'Converse com um novo colega sobre suas matérias favoritas, professores e provas da semana.',
+        steps: [
+          {
+            label: '1. Abertura',
+            ai: 'Hey! Are you ready for the math test tomorrow? What is your favorite subject at school?',
+            pt: 'Ei! Você está pronto para a prova de matemática amanhã? Qual é sua matéria favorita na escola?',
+            hints: ['Hi! I am a little nervous, and my favorite subject is English.', 'Hey! My favorite subject is Science because we do cool experiments.']
+          },
+          {
+            label: '2. Detalhes',
+            ai: 'Cool! Why do you like that subject? And who is your favorite teacher this year?',
+            pt: 'Legal! Por que você gosta dessa matéria? E quem é seu professor favorito este ano?',
+            hints: ['I like it because the classes are fun and very interesting.', 'My favorite teacher explains everything very clearly and helps us a lot.']
+          },
+          {
+            label: '3. Imprevisto',
+            ai: 'Oh no! I just remembered I left my notebook in my locker! Can we study together at the library?',
+            pt: 'Ah não! Acabei de lembrar que deixei meu caderno no armário! Podemos estudar juntos na biblioteca?',
+            hints: ['Of course! Let us go to the library after class and review.', 'No problem! You can share my notebook and we can study together.']
+          },
+          {
+            label: '4. Fechamento',
+            ai: 'Awesome, thanks a lot! What time should we meet at the library?',
+            pt: 'Incrível, muito obrigado! Que horas devemos nos encontrar na biblioteca?',
+            hints: ['Let us meet at the library at 3 PM. See you there!', 'We can meet right after the last class. Good luck tomorrow!']
+          }
+        ]
+      },
+      {
+        id: 7,
+        icon: '🏥',
+        title: 'Unit 7: At the Doctor & Feeling Sick',
+        goal: 'Explicar sintomas e entender a receita',
+        desc: 'Descreva o que você está sentindo em uma consulta médica e tire dúvidas sobre o tratamento.',
+        steps: [
+          {
+            label: '1. Abertura',
+            ai: 'Hello Bernardo! Please have a seat. What brings you to the clinic today?',
+            pt: 'Olá Bernardo! Por favor, sente-se. O que traz você à clínica hoje?',
+            hints: ['Hi doctor! I have a headache and a sore throat since yesterday.', 'Hello! I am feeling very tired and I think I have a fever.']
+          },
+          {
+            label: '2. Detalhes',
+            ai: 'I see. Have you been coughing or feeling any stomach pain as well?',
+            pt: 'Entendo. Você tem tossido ou sentido alguma dor de estômago também?',
+            hints: ['Yes, I have a light cough, but no stomach pain.', 'No stomach pain, just a bad headache and some chills.']
+          },
+          {
+            label: '3. Imprevisto',
+            ai: 'Wait, before I prescribe this medicine, are you allergic to any medication?',
+            pt: 'Espera, antes de eu receitar este remédio, você tem alergia a algum medicamento?',
+            hints: ['No, I am not allergic to any medicine that I know of.', 'Good question! I do not have any allergies, thank you.']
+          },
+          {
+            label: '4. Fechamento',
+            ai: 'Great! Take this syrup twice a day, drink plenty of water, and get some rest. Feel better soon!',
+            pt: 'Ótimo! Tome este xarope duas vezes ao dia, beba bastante água e descanse. Melhoras!',
+            hints: ['Thank you, doctor! I will follow all your instructions.', 'Thanks for your help! Have a great day!']
+          }
+        ]
+      },
+      {
+        id: 8,
+        icon: '🗺️',
+        title: 'Unit 8: Asking for Directions in the City',
+        goal: 'Pedir e entender direções na rua',
+        desc: 'Peça informações para chegar ao museu ou estação de metrô e lide com uma rua interditada.',
+        steps: [
+          {
+            label: '1. Abertura',
+            ai: 'Hi there! You look a little lost. Can I help you find a place in the city?',
+            pt: 'Olá! Você parece um pouco perdido. Posso ajudar você a encontrar algum lugar na cidade?',
+            hints: ['Excuse me! Yes, how do I get to the City Museum?', 'Hi! Could you tell me the way to the nearest subway station?']
+          },
+          {
+            label: '2. Detalhes',
+            ai: 'Sure! Go straight ahead for two blocks and turn left at the traffic lights.',
+            pt: 'Claro! Siga em frente por dois quarteirões e vire à esquerda no semáforo.',
+            hints: ['Got it! Should I turn left right after the supermarket?', 'Thank you! How long does it take to walk there?']
+          },
+          {
+            label: '3. Imprevisto',
+            ai: 'Oh wait! Main Street is closed for construction today, so you should take Park Avenue instead.',
+            pt: 'Ah espera! A Rua Principal está fechada para obras hoje, então você deve ir pela Avenida do Parque.',
+            hints: ['Oh, thanks for letting me know! Is Park Avenue on the right?', 'Good catch! So I turn right to get to Park Avenue?']
+          },
+          {
+            label: '4. Fechamento',
+            ai: 'Yes, just go around the corner and the museum will be right across from the park!',
+            pt: 'Sim, é só virar a esquina e o museu vai estar bem em frente ao parque!',
+            hints: ['Thank you so much for your help! Have a wonderful day!', 'That is very clear, thanks a lot!']
+          }
+        ]
+      }
+    ];
+
+    const PRONUNCIATION_PHRASES = [
+      { unit: 'Unit 1', text: 'I would like a cheeseburger combo with medium fries, please.', pt: 'Eu gostaria de um combo de cheeseburger com batata média, por favor.' },
+      { unit: 'Unit 2', text: 'Do you have this hoodie in size medium?', pt: 'Você tem este moletom no tamanho médio?' },
+      { unit: 'Unit 3', text: 'Let us meet at the mall entrance at 2:30 PM.', pt: 'Vamos nos encontrar na entrada do shopping às 14h30.' },
+      { unit: 'Unit 4', text: 'In my free time, I love playing video games with my friends.', pt: 'No meu tempo livre, adoro jogar videogame com meus amigos.' },
+      { unit: 'Unit 5', text: 'I would prefer a window seat, please.', pt: 'Eu preferiria um assento na janela, por favor.' },
+      { unit: 'Unit 6', text: 'My favorite subject is English because the classes are fun.', pt: 'Minha matéria favorita é inglês porque as aulas são divertidas.' },
+      { unit: 'Unit 7', text: 'I have a headache and a sore throat since yesterday.', pt: 'Estou com dor de cabeça e dor de garganta desde ontem.' },
+      { unit: 'Unit 8', text: 'Excuse me, how do I get to the City Museum?', pt: 'Com licença, como eu chego ao Museu da Cidade?' }
+    ];
+
+    const defaultState = { xp: 150, streak: 1, completedUnits: [1, 2] };
+    let state = loadState();
+    let activeUnit = null;
+    let currentStep = 0;
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem('teenup_talk_state_v3');
+        return saved ? JSON.parse(saved) : { ...defaultState };
+      } catch (e) {
+        return { ...defaultState };
+      }
+    }
+    function saveState() {
+      try { localStorage.setItem('teenup_talk_state_v3', JSON.stringify(state)); } catch (e) {}
+    }
+
+    function getLevel() {
+      return Math.max(1, Math.floor(state.xp / 100) + 1);
+    }
+
+    function isUnitUnlocked(unitId) {
+      if (unitId === 1) return true;
+      return state.completedUnits.includes(unitId - 1);
+    }
+
+    function getNextDailyUnit() {
+      return UNITS.find(u => !state.completedUnits.includes(u.id)) || UNITS[UNITS.length - 1];
+    }
+
+    function renderStats() {
+      document.getElementById('stat-xp').textContent = state.xp;
+      document.getElementById('stat-streak').textContent = state.streak;
+      document.getElementById('stat-level').textContent = getLevel();
+      document.getElementById('xp-card-total').textContent = state.xp;
+      document.getElementById('xp-card-level').textContent = 'LV ' + getLevel();
+      document.getElementById('xp-card-units').textContent = `${state.completedUnits.length} / ${UNITS.length}`;
+
+      const pct = Math.round((state.completedUnits.length / UNITS.length) * 100);
+      const daily = getNextDailyUnit();
+      document.getElementById('fp-circle').textContent = pct + '%';
+      document.getElementById('fp-text').textContent = state.completedUnits.length === UNITS.length ? 'Tudo concluído!' : `Pendente: Unit ${daily.id}`;
+    }
+
+    function renderUnits() {
+      const daily = getNextDailyUnit();
+      document.getElementById('daily-icon-box').textContent = daily.icon;
+      document.getElementById('daily-title').textContent = daily.title;
+      document.getElementById('daily-desc').textContent = daily.desc + ' Complete as 4 etapas para ganhar +50 XP!';
+
+      const grid = document.getElementById('units-grid');
+      grid.innerHTML = '';
+
+      UNITS.forEach(unit => {
+        const completed = state.completedUnits.includes(unit.id);
+        const unlocked = isUnitUnlocked(unit.id);
+        const isDaily = unit.id === daily.id && !completed;
+        const pct = completed ? 100 : 0;
+
+        const card = document.createElement('div');
+        card.className = `unit-card relative rounded-2xl p-5 flex flex-col justify-between gap-4 border ${
+          isDaily ? 'bg-white border-amber-400 ring-2 ring-amber-200/80 shadow-md cursor-pointer' :
+          unlocked ? 'bg-white border-slate-200/90 shadow-sm cursor-pointer' :
+          'bg-slate-50 border-slate-200/80 opacity-80 locked'
+        }`;
+
+        if (unlocked) card.onclick = () => startUnit(unit.id);
+
+        card.innerHTML = `
+          ${isDaily ? '<span class="absolute -top-2.5 right-4 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-gradient-to-r from-orange-400 to-rose-400 text-white shadow-sm">Aula do Dia</span>' : ''}
+
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 shrink-0 rounded-2xl ${completed ? 'bg-emerald-50' : isDaily ? 'bg-amber-50' : 'bg-slate-100'} flex items-center justify-center text-3xl">
+                ${unit.icon}
+              </div>
+              <h4 class="font-extrabold text-slate-900 text-sm leading-snug">${unit.title}</h4>
+            </div>
+            ${completed ? '<span class="w-6 h-6 shrink-0 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs font-bold">✓</span>' : ''}
+            ${!unlocked ? '<span class="text-slate-400 text-base shrink-0">🔒</span>' : ''}
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-[11px] font-bold">
+              <span class="${completed ? 'text-emerald-600' : unlocked ? 'text-slate-700' : 'text-slate-400'}">
+                ${!unlocked ? 'Locked / Bloqueado' : completed ? '100% concluído' : '0% concluído (100% falta)'}
+              </span>
+            </div>
+            <div class="h-1.5 rounded-full bg-slate-200 overflow-hidden">
+              <div class="h-full rounded-full ${completed ? 'bg-emerald-500' : 'bg-amber-400'}" style="width: ${pct}%"></div>
+            </div>
+            ${isDaily ? `<p class="text-[11px] font-semibold text-slate-500 pt-0.5">Objetivo: ${unit.goal}</p>` : ''}
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function openDailyUnit() {
+      const daily = getNextDailyUnit();
+      startUnit(daily.id);
+    }
+
+    function startUnit(unitId) {
+      activeUnit = UNITS.find(u => u.id === unitId);
+      currentStep = 0;
+      document.getElementById('view-missions').classList.add('hidden');
+      document.getElementById('view-chat').classList.remove('hidden');
+      document.getElementById('complete-feedback').classList.add('hidden');
+      document.getElementById('hints-box').classList.remove('hidden');
+
+      document.getElementById('chat-icon').textContent = activeUnit.icon;
+      document.getElementById('chat-unit-title').textContent = activeUnit.title;
+      document.getElementById('chat-unit-goal').textContent = 'Objetivo: ' + activeUnit.goal;
+
+      const msgBox = document.getElementById('chat-messages');
+      msgBox.innerHTML = '';
+
+      renderStageTracker();
+      addAiMessage(activeUnit.steps[0].ai, '', true, activeUnit.steps[0].pt);
+      renderHints();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function closeChat() {
+      document.getElementById('view-chat').classList.add('hidden');
+      document.getElementById('view-missions').classList.remove('hidden');
+      renderUnits();
+      renderStats();
+    }
+
+    function renderStageTracker() {
+      const container = document.getElementById('stage-pills');
+      container.innerHTML = '';
+      activeUnit.steps.forEach((s, idx) => {
+        const done = idx < currentStep || (currentStep >= activeUnit.steps.length);
+        const active = idx === currentStep;
+        const pill = document.createElement('div');
+        pill.className = `px-3 py-2 rounded-xl font-bold border text-center transition ${
+          done ? 'bg-emerald-100 text-emerald-700 border-emerald-200' :
+          active ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' :
+          'bg-slate-50 text-slate-400 border-slate-200'
+        }`;
+        pill.textContent = (done ? '✓ ' : '') + s.label;
+        container.appendChild(pill);
+      });
+      const displayStep = Math.min(currentStep + 1, activeUnit.steps.length);
+      document.getElementById('stage-counter').textContent = currentStep >= activeUnit.steps.length ? 'Missão Concluída!' : `Etapa ${displayStep} de ${activeUnit.steps.length}`;
+    }
+
+    let autoSpeakEnabled = true;
+
+    function toggleAutoSpeak() {
+      autoSpeakEnabled = !autoSpeakEnabled;
+      const btn = document.getElementById('auto-speak-btn');
+      if (btn) {
+        btn.textContent = autoSpeakEnabled ? '🔊 Voz Automática: ON' : '🔇 Voz Automática: OFF';
+        btn.className = autoSpeakEnabled
+          ? 'px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold transition'
+          : 'px-3 py-1.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200 text-xs font-bold transition';
+      }
+      if (!autoSpeakEnabled && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    }
+
+    function addAiMessage(text, tip = '', shouldSpeak = true, translation = '') {
+      const msgBox = document.getElementById('chat-messages');
+      const wrap = document.createElement('div');
+      wrap.className = 'ai-msg-wrap flex flex-col items-start gap-1 max-w-[88%]';
+      const safeText = text.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const popupHtml = translation
+        ? `<div class="ai-translation-popup absolute left-0 -top-11 z-20 bg-slate-900 text-white text-xs font-medium px-3 py-1.5 rounded-xl shadow-lg max-w-sm whitespace-normal">
+             <span class="text-amber-300 font-bold mr-1">PT:</span>${translation}
+           </div>`
+        : '';
+      wrap.innerHTML = `
+        <div class="flex items-center gap-2 text-[11px] font-bold text-slate-500 px-1">
+          <span>🤖 Assistente IA</span>
+          <button onclick="speakText('${safeText}')" class="text-indigo-600 hover:underline flex items-center gap-1">🔊 Ouvir de novo</button>
+          ${translation ? '<span class="text-[10px] text-slate-400 font-normal">(passe o mouse p/ traduzir)</span>' : ''}
+        </div>
+        <div class="relative">
+          ${popupHtml}
+          <div class="bg-slate-50 border border-slate-200 hover:border-indigo-300 transition text-slate-800 px-4 py-3 rounded-2xl rounded-tl-sm text-sm leading-relaxed cursor-help">${text}</div>
+        </div>
+        ${tip ? `<div class="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1 rounded-xl">💡 Dica: ${tip}</div>` : ''}
+      `;
+      msgBox.appendChild(wrap);
+      msgBox.scrollTop = msgBox.scrollHeight;
+
+      if (shouldSpeak && autoSpeakEnabled) {
+        speakText(text);
+      }
+    }
+
+    function addUserMessage(text) {
+      const msgBox = document.getElementById('chat-messages');
+      const wrap = document.createElement('div');
+      wrap.className = 'flex flex-col items-end gap-1 ml-auto max-w-[85%]';
+      wrap.innerHTML = `
+        <span class="text-[11px] font-bold text-slate-500 px-1">Bernardo</span>
+        <div class="bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-4 py-3 rounded-2xl rounded-tr-sm shadow-sm text-sm leading-relaxed">${text}</div>
+      `;
+      msgBox.appendChild(wrap);
+      msgBox.scrollTop = msgBox.scrollHeight;
+    }
+
+    function renderHints() {
+      const list = document.getElementById('hints-list');
+      list.innerHTML = '';
+      if (currentStep >= activeUnit.steps.length) return;
+      activeUnit.steps[currentStep].hints.forEach(hint => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'text-xs font-semibold bg-white text-indigo-700 border border-indigo-200 px-3 py-1.5 rounded-xl hover:bg-indigo-600 hover:text-white transition';
+        btn.textContent = hint;
+        btn.onclick = () => {
+          document.getElementById('chat-input').value = hint;
+          document.getElementById('chat-input').focus();
+        };
+        list.appendChild(btn);
+      });
+    }
+
+    function handleSendMessage(e) {
+      e.preventDefault();
+      const input = document.getElementById('chat-input');
+      const text = input.value.trim();
+      if (!text || !activeUnit || currentStep >= activeUnit.steps.length) return;
+
+      addUserMessage(text);
+      input.value = '';
+
+      const wordCount = text.split(/\s+/).length;
+      if (wordCount <= 2) {
+        addAiMessage('Nice try! Can you answer with a complete sentence so you can practice more?', 'Tente usar uma frase completa (ex.: clique em uma das dicas rápidas abaixo).', true, 'Boa tentativa! Você pode responder com uma frase completa para praticar mais?');
+        return;
+      }
+
+      currentStep++;
+      renderStageTracker();
+
+      if (currentStep < activeUnit.steps.length) {
+        addAiMessage(activeUnit.steps[currentStep].ai, '', true, activeUnit.steps[currentStep].pt);
+        renderHints();
+      } else {
+        completeUnit();
+      }
+    }
+
+    const READING_TEXTS = {
+      1: [
+        'Hi! I would like a cheeseburger combo, please.',
+        'I want medium fries and a large Coke.',
+        'No problem, I will take an iced tea instead.',
+        'It is for here, please. Thank you very much!'
+      ],
+      2: [
+        'Hello! I am looking for a new hoodie.',
+        'I wear a medium size and I prefer black.',
+        'Sure, I would like to try the gray one.',
+        'It fits really well! I will take it.'
+      ],
+      3: [
+        'Hey! My week was great.',
+        'I would love to go to the arcade this Saturday.',
+        'No worries, we can go at three PM instead.',
+        'Let us meet at the mall entrance. See you!'
+      ],
+      4: [
+        'In my free time, I love playing video games.',
+        'My favorite game is exciting with my team.',
+        'I also enjoy skateboarding and listening to music.',
+        'Send me your username so we can play together!'
+      ],
+      5: [
+        'Good morning! Here is my passport and ticket.',
+        'I would prefer a window seat, please.',
+        'I can move my jacket to my backpack.',
+        'Thank you so much! I will go to Gate 14B.'
+      ],
+      6: [
+        'My favorite subject at school is English.',
+        'The classes are fun and very interesting.',
+        'You can share my notebook in the library.',
+        'Let us meet right after the last class!'
+      ],
+      7: [
+        'Hello doctor! I have a headache today.',
+        'I also have a sore throat since yesterday.',
+        'No, I am not allergic to any medicine.',
+        'Thank you, doctor! I will get some rest.'
+      ],
+      8: [
+        'Excuse me! How do I get to the City Museum?',
+        'Go straight ahead and turn left at the lights.',
+        'Oh, thank you for letting me know about Park Avenue.',
+        'Have a wonderful day! Thanks a lot!'
+      ]
+    };
+
+    const QUICK_READ_THEMES = [
+      {
+        id: 'qr-tech',
+        icon: '🚀',
+        title: 'Future Technology',
+        theme: 'Tecnologia',
+        desc: 'Um texto curto sobre robôs, carros voadores e o futuro.',
+        sentences: [
+          'Technology is changing our world every single day.',
+          'In the future, people might travel in flying cars.',
+          'Smart robots will help us clean our homes and learn new things.',
+          'I am very excited to see what comes next!'
+        ]
+      },
+      {
+        id: 'qr-sports',
+        icon: '⚽',
+        title: 'Soccer & Teamwork',
+        theme: 'Esportes',
+        desc: 'Fale sobre trabalho em equipe, treino e diversão no esporte.',
+        sentences: [
+          'Playing sports is a great way to stay healthy and strong.',
+          'In soccer, teamwork is more important than playing alone.',
+          'We practice every week to improve our passes and goals.',
+          'Winning is fun, but enjoying the game matters most!'
+        ]
+      },
+      {
+        id: 'qr-music',
+        icon: '🎧',
+        title: 'The Power of Music',
+        theme: 'Música',
+        desc: 'Pratique frases sobre estilos musicais e como a música ajuda no dia a dia.',
+        sentences: [
+          'Listening to music makes my day much better.',
+          'I love wearing my headphones when I study or relax.',
+          'Different songs can bring energy or help us stay calm.',
+          'Music connects people from all around the world!'
+        ]
+      },
+      {
+        id: 'qr-food',
+        icon: '🍕',
+        title: 'Favorite Weekend Food',
+        theme: 'Comida',
+        desc: 'Um texto leve sobre comidas favoritas e jantar em família.',
+        sentences: [
+          'On Friday nights, my family loves eating pizza together.',
+          'I always choose cheese pizza with a cold glass of juice.',
+          'Sometimes we try homemade burgers and crispy fries.',
+          'Good food tastes even better with people we love!'
+        ]
+      },
+      {
+        id: 'qr-travel',
+        icon: '🌎',
+        title: 'Dream Vacation',
+        theme: 'Viagem',
+        desc: 'Imagine conhecer novos países, praias e culturas diferentes.',
+        sentences: [
+          'One day, I want to travel to a different country.',
+          'I would love to visit famous beaches and big cities.',
+          'Speaking English makes it easy to meet new friends abroad.',
+          'Traveling is the best way to learn about the world!'
+        ]
+      },
+      {
+        id: 'qr-nature',
+        icon: '🐶',
+        title: 'Pets & Nature',
+        theme: 'Natureza & Animais',
+        desc: 'Frases curtas sobre animais de estimação e passeios ao ar livre.',
+        sentences: [
+          'Dogs are loyal friends and love playing in the park.',
+          'Walking outside in nature helps us feel fresh and happy.',
+          'We should always take good care of animals and trees.',
+          'Spending time outdoors is good for our body and mind!'
+        ]
+      }
+    ];
+
+    let readingUnitId = null;
+    let activeReadingSentences = [];
+    let readingIndex = 0;
+    let readingErrorState = false;
+    let readingRecognition = null;
+    let readingListening = false;
+
+    function completeUnit() {
+      const alreadyDone = state.completedUnits.includes(activeUnit.id);
+      if (!alreadyDone) {
+        state.completedUnits.push(activeUnit.id);
+      }
+      state.xp += 50;
+      saveState();
+      renderStats();
+
+      document.getElementById('hints-box').classList.add('hidden');
+      const box = document.getElementById('complete-feedback');
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <p class="font-extrabold text-emerald-800 text-sm">🎉 Parabéns, Bernardo! Você concluiu as 4 etapas da ${activeUnit.title}!</p>
+        <p class="text-xs text-emerald-700">${alreadyDone ? '+50 XP bônus de revisão adicionados ao seu perfil!' : '+50 XP ganhos e próxima unidade desbloqueada!'}</p>
+        <p class="text-xs font-semibold text-slate-700">📖 <strong>Agora é hora do desafio de leitura!</strong> Vamos abrir o texto grande para você ler em voz alta enquanto a IA corrige sua pronúncia.</p>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button onclick="openReadingModal(${activeUnit.id})" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition">📖 Abrir Leitura em Voz Alta</button>
+          <button onclick="closeChat()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">Voltar para as Missões</button>
+        </div>
+      `;
+
+      // Automatically open the big reading popup after a short moment
+      setTimeout(() => {
+        if (activeUnit) {
+          openReadingModal(activeUnit.id);
+        }
+      }, 900);
+    }
+
+    let readingAutoListen = true;
+
+    function openReadingModal(unitId) {
+      const unit = UNITS.find(u => u.id === unitId);
+      if (!unit) return;
+      readingUnitId = unitId;
+      activeReadingSentences = READING_TEXTS[unitId] || [];
+      readingIndex = 0;
+      readingErrorState = false;
+      readingAutoListen = true;
+      document.getElementById('reading-modal-title').textContent = unit.title + ' — Leitura em Voz Alta';
+      document.getElementById('reading-finish-btn').classList.add('hidden');
+      document.getElementById('reading-listen-btn').classList.remove('hidden');
+      document.getElementById('reading-feedback-box').classList.add('hidden');
+      document.getElementById('reading-modal').classList.remove('hidden');
+      renderReadingSentences();
+      setReadingStatus('ready', 'Clique em "Ouvir e Ler" para ativar o microfone e começar a falar.');
+    }
+
+    function renderQuickRead() {
+      const grid = document.getElementById('quickread-grid');
+      if (!grid) return;
+      grid.innerHTML = QUICK_READ_THEMES.map(item => `
+        <div onclick="openQuickReadModal('${item.id}')" class="unit-card bg-slate-50 hover:bg-white border border-slate-200 hover:border-indigo-300 rounded-2xl p-5 flex flex-col justify-between gap-3 cursor-pointer">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="w-11 h-11 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-2xl">${item.icon}</span>
+              <span class="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">${item.theme}</span>
+            </div>
+            <h4 class="font-extrabold text-slate-900 text-sm">${item.title}</h4>
+            <p class="text-xs text-slate-500 leading-relaxed">${item.desc}</p>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-slate-200/70">
+            <span class="text-[11px] font-bold text-slate-500">${item.sentences.length} frases curtas</span>
+            <span class="text-xs font-extrabold text-indigo-600">Treinar agora ▶</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openQuickReadModal(themeId) {
+      const item = QUICK_READ_THEMES.find(t => t.id === themeId);
+      if (!item) return;
+      readingUnitId = themeId;
+      activeReadingSentences = item.sentences;
+      readingIndex = 0;
+      readingErrorState = false;
+      readingAutoListen = true;
+      document.getElementById('reading-modal-title').textContent = `${item.icon} ${item.title} (${item.theme}) — Leitura em Voz Alta`;
+      document.getElementById('reading-finish-btn').classList.add('hidden');
+      document.getElementById('reading-listen-btn').classList.remove('hidden');
+      document.getElementById('reading-feedback-box').classList.add('hidden');
+      document.getElementById('reading-modal').classList.remove('hidden');
+      renderReadingSentences();
+      setReadingStatus('ready', 'Clique em "Ouvir e Ler" para ativar o microfone e começar a falar.');
+    }
+
+    function openRandomQuickRead() {
+      const randomItem = QUICK_READ_THEMES[Math.floor(Math.random() * QUICK_READ_THEMES.length)];
+      openQuickReadModal(randomItem.id);
+    }
+
+    function closeReadingModal() {
+      readingAutoListen = false;
+      stopReadingRecognition();
+      document.getElementById('reading-modal').classList.add('hidden');
+    }
+
+    function finishReadingAndReturn() {
+      closeReadingModal();
+      if (typeof readingUnitId === 'number') {
+        closeChat();
+      }
+    }
+
+    function renderReadingSentences() {
+      const sentences = activeReadingSentences;
+      const box = document.getElementById('reading-sentences-box');
+      box.innerHTML = sentences.map((s, idx) => {
+        let cls = 'reading-sentence pending';
+        if (idx < readingIndex) {
+          cls = 'reading-sentence done';
+        } else if (idx === readingIndex) {
+          cls = readingErrorState ? 'reading-sentence error' : 'reading-sentence active';
+        }
+        const icon = idx < readingIndex ? '✓ ' : (idx === readingIndex && readingErrorState ? '✗ ' : '');
+        return `<p class="${cls}">${icon}${s}</p>`;
+      }).join('');
+
+      const badge = document.getElementById('reading-progress-badge');
+      if (readingIndex >= sentences.length) {
+        badge.textContent = 'Texto Concluído!';
+        badge.className = 'text-xs font-extrabold px-3 py-1 rounded-full bg-emerald-100 text-emerald-700';
+      } else {
+        badge.textContent = `Frase ${readingIndex + 1} de ${sentences.length}`;
+        badge.className = 'text-xs font-extrabold px-3 py-1 rounded-full bg-indigo-100 text-indigo-700';
+      }
+    }
+
+    function setReadingStatus(mode, text) {
+      const dot = document.getElementById('reading-status-dot');
+      const label = document.getElementById('reading-status-text');
+      label.textContent = text;
+      if (mode === 'listening') {
+        dot.className = 'w-3 h-3 rounded-full bg-rose-500 animate-pulse';
+      } else if (mode === 'error') {
+        dot.className = 'w-3 h-3 rounded-full bg-red-600';
+      } else if (mode === 'success') {
+        dot.className = 'w-3 h-3 rounded-full bg-emerald-500';
+      } else {
+        dot.className = 'w-3 h-3 rounded-full bg-indigo-500';
+      }
+    }
+
+    function normalizeText(str) {
+      return (str || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function isPronunciationCorrect(expected, spoken) {
+      const expWords = normalizeText(expected).split(' ').filter(Boolean);
+      const spkWords = normalizeText(spoken).split(' ').filter(Boolean);
+      if (!expWords.length || !spkWords.length) return false;
+      let matches = 0;
+      const spkSet = new Set(spkWords);
+      for (const w of expWords) {
+        if (spkSet.has(w)) matches++;
+      }
+      const ratio = matches / expWords.length;
+      return ratio >= 0.72;
+    }
+
+    function speakCurrentReadingSentence() {
+      const sentences = activeReadingSentences;
+      if (readingIndex < sentences.length) {
+        speakText(sentences[readingIndex]);
+      }
+    }
+
+    function skipCurrentReadingSentence() {
+      const sentences = activeReadingSentences;
+      const feedback = document.getElementById('reading-feedback-box');
+      if (readingIndex >= sentences.length) return;
+      readingErrorState = false;
+      readingIndex++;
+      renderReadingSentences();
+      feedback.classList.remove('hidden');
+      feedback.className = 'rounded-2xl p-4 text-sm sm:text-base font-semibold border bg-amber-50 border-amber-200 text-amber-800';
+      if (readingIndex >= sentences.length) {
+        readingAutoListen = false;
+        stopReadingRecognition();
+        feedback.innerHTML = '⏭️ <strong>Última frase pulada.</strong> Leitura concluída!';
+        setReadingStatus('success', 'Texto concluído! Clique em "Concluir e Voltar ao Menu".');
+        document.getElementById('reading-listen-btn').classList.add('hidden');
+        document.getElementById('reading-finish-btn').classList.remove('hidden');
+      } else {
+        feedback.innerHTML = '⏭️ <strong>Frase pulada.</strong> Agora leia a próxima frase em destaque.';
+        setReadingStatus('ready', 'Pronto para a próxima frase!');
+      }
+    }
+
+    function stopReadingRecognition() {
+      if (readingRecognition) {
+        try { readingRecognition.stop(); } catch (e) {}
+        readingRecognition = null;
+      }
+      readingListening = false;
+      const btn = document.getElementById('reading-listen-btn');
+      if (btn) btn.innerHTML = '🎙️ Ouvir e Ler';
+    }
+
+    function describeSpeechError(errCode) {
+      switch (errCode) {
+        case 'not-allowed':
+        case 'service-not-allowed':
+          return 'Permissão negada ou bloqueada pelo navegador/iframe (not-allowed). Verifique o cadeado do site e a privacidade do microfone no Windows.';
+        case 'audio-capture':
+          return 'Nenhum microfone detectado ou dispositivo em uso por outro app (audio-capture). Confira a entrada de som no Windows.';
+        case 'no-speech':
+          return 'Nenhuma fala detectada (no-speech). Fale mais perto do microfone e clique em "Ouvir e Ler" novamente.';
+        case 'network':
+          return 'Falha de rede no serviço de reconhecimento de fala (network). Verifique a conexão com a internet.';
+        case 'aborted':
+          return 'Captura interrompida (aborted). Clique em "Ouvir e Ler" para tentar novamente.';
+        default:
+          return `Falha no microfone (${errCode || 'erro desconhecido'}). Clique em "Ouvir e Ler" para tentar novamente.`;
+      }
+    }
+
+    function startReadingRecognition(isAuto = false) {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const feedback = document.getElementById('reading-feedback-box');
+
+      if (!SpeechRecognition) {
+        feedback.classList.remove('hidden');
+        feedback.className = 'rounded-2xl p-4 text-sm sm:text-base font-semibold border bg-red-50 border-red-200 text-red-700';
+        feedback.innerHTML = '❌ <strong>Navegador sem suporte:</strong> este navegador/contexto não expôs o <code>SpeechRecognition</code>. Use o Google Chrome ou Microsoft Edge.';
+        setReadingStatus('error', 'Reconhecimento de voz não disponível neste navegador.');
+        return;
+      }
+
+      if (readingListening) {
+        readingAutoListen = false;
+        stopReadingRecognition();
+        setReadingStatus('ready', 'Microfone pausado. Clique em "Ouvir e Ler" para continuar.');
+        return;
+      }
+
+      const sentences = activeReadingSentences;
+      if (readingIndex >= sentences.length) return;
+
+      readingAutoListen = true;
+      const btn = document.getElementById('reading-listen-btn');
+      readingRecognition = new SpeechRecognition();
+      readingRecognition.lang = 'en-US';
+      readingRecognition.interimResults = true;
+      readingRecognition.maxAlternatives = 1;
+      readingListening = true;
+      btn.innerHTML = '⏹️ Pausar Microfone';
+      setReadingStatus('listening', 'Microfone ligado! Fale em voz alta a frase em destaque...');
+
+      readingRecognition.onresult = (event) => {
+        const lastResult = event.results[event.results.length - 1];
+        const spoken = lastResult[0].transcript;
+        const expected = sentences[readingIndex];
+        feedback.classList.remove('hidden');
+
+        if (!lastResult.isFinal) {
+          feedback.className = 'rounded-2xl p-4 text-sm sm:text-base font-semibold border bg-indigo-50 border-indigo-200 text-indigo-800';
+          feedback.innerHTML = `🎙️ <strong>Ouvindo...</strong> "<em>${spoken}</em>"`;
+          return;
+        }
+
+        const expWords = normalizeText(expected).split(' ').filter(Boolean);
+        const spkWords = normalizeText(spoken).split(' ').filter(Boolean);
+        const spkSet = new Set(spkWords);
+        let matches = 0;
+        for (const w of expWords) { if (spkSet.has(w)) matches++; }
+        const pct = expWords.length ? Math.round((matches / expWords.length) * 100) : 0;
+
+        if (isPronunciationCorrect(expected, spoken)) {
+          readingErrorState = false;
+          readingIndex++;
+          feedback.className = 'rounded-2xl p-4 text-sm sm:text-base font-semibold border bg-emerald-50 border-emerald-200 text-emerald-800';
+          feedback.innerHTML = `✅ <strong>Muito bem! (${pct}% de acerto)</strong> Você disse: "<em>${spoken}</em>"`;
+          renderReadingSentences();
+
+          if (readingIndex >= sentences.length) {
+            readingAutoListen = false;
+            stopReadingRecognition();
+            setReadingStatus('success', 'Excelente! Você leu todas as frases corretamente!');
+            document.getElementById('reading-listen-btn').classList.add('hidden');
+            document.getElementById('reading-finish-btn').classList.remove('hidden');
+            speakText('Awesome job Bernardo! You read all sentences correctly!');
+          } else {
+            setReadingStatus('success', 'Correto! Escutando a próxima frase em negrito...');
+            stopReadingRecognition();
+            setTimeout(() => {
+              if (readingAutoListen && !document.getElementById('reading-modal').classList.contains('hidden')) {
+                startReadingRecognition(true);
+              }
+            }, 650);
+          }
+        } else {
+          readingErrorState = true;
+          feedback.className = 'rounded-2xl p-4 text-sm sm:text-base font-semibold border bg-red-50 border-red-200 text-red-700';
+          feedback.innerHTML = `❌ <strong>Tente novamente! (${pct}% de acerto)</strong><br>A IA ouviu: "<em>${spoken || '(nada captado)'}</em>"<br><span class="text-xs sm:text-sm font-normal">O microfone continua ouvindo automaticamente. Ou clique em <strong>🔊 Ouvir frase</strong> / <strong>⏭️ Pular frase</strong>.</span>`;
+          renderReadingSentences();
+          setReadingStatus('error', `Pronúncia com ${pct}% de acerto — pode repetir em voz alta ou pular.`);
+          stopReadingRecognition();
+          setTimeout(() => {
+            if (readingAutoListen && !document.getElementById('reading-modal').classList.contains('hidden')) {
+              startReadingRecognition(true);
+            }
+          }, 900);
+        }
+      };
+
+      readingRecognition.onerror = (event) => {
+        const errCode = event && event.error ? event.error : 'unknown';
+        const friendly = describeSpeechError(errCode);
+        stopReadingRecognition();
+        readingAutoListen = false;
+
+        feedback.classList.remove('hidden');
+        feedback.className = 'rounded-2xl p-4 text-sm sm:text-base font-semibold border bg-red-50 border-red-200 text-red-700';
+        feedback.innerHTML = `⚠️ <strong>Diagnóstico do microfone:</strong> ${friendly}`;
+        setReadingStatus('error', `Erro (${errCode}) — clique em "Ouvir e Ler" para tentar novamente.`);
+      };
+
+      readingRecognition.onend = () => {
+        readingListening = false;
+        if (btn && !readingAutoListen) btn.innerHTML = '🎙️ Ouvir e Ler';
+      };
+
+      try {
+        readingRecognition.start();
+      } catch (e) {
+        stopReadingRecognition();
+        readingAutoListen = false;
+        feedback.classList.remove('hidden');
+        feedback.className = 'rounded-2xl p-4 text-sm sm:text-base font-semibold border bg-red-50 border-red-200 text-red-700';
+        feedback.innerHTML = `⚠️ <strong>Não foi possível iniciar o microfone:</strong> ${e && e.message ? e.message : 'verifique as permissões do navegador/iframe'}.`;
+        setReadingStatus('error', 'Clique em "Ouvir e Ler" para tentar iniciar o microfone.');
+      }
+    }
+
+    async function testMicrophoneAccess() {
+      const feedback = document.getElementById('reading-feedback-box');
+      feedback.classList.remove('hidden');
+
+      const isIframe = window.self !== window.top;
+      const isHttps = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        feedback.className = 'rounded-2xl p-4 text-sm sm:text-base font-semibold border bg-red-50 border-red-200 text-red-700';
+        feedback.innerHTML = `❌ <strong>Diagnóstico:</strong> <code>getUserMedia</code> não está disponível neste contexto (${isIframe ? 'dentro de iframe' : 'página direta'}, protocolo: <code>${location.protocol}</code>).`;
+        setReadingStatus('error', 'API de microfone indisponível neste contexto.');
+        return;
+      }
+
+      setReadingStatus('listening', 'Solicitando acesso nativo ao microfone...');
+      feedback.className = 'rounded-2xl p-4 text-sm sm:text-base font-semibold border bg-indigo-50 border-indigo-200 text-indigo-800';
+      feedback.innerHTML = `⏳ Testando permissão de áudio... (Iframe: <strong>${isIframe ? 'Sim' : 'Não'}</strong> • HTTPS/Local: <strong>${isHttps ? 'Sim' : 'Não'}</strong>)`;
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const tracks = stream.getAudioTracks();
+        const micLabel = tracks.length && tracks[0].label ? tracks[0].label : 'Microfone autorizado';
+        tracks.forEach(t => t.stop());
+
+        feedback.className = 'rounded-2xl p-4 text-sm sm:text-base font-semibold border bg-emerald-50 border-emerald-200 text-emerald-800';
+        feedback.innerHTML = `✅ <strong>Microfone funcionando!</strong> Dispositivo detectado: "<em>${micLabel}</em>".<br><span class="text-xs sm:text-sm font-normal">Agora clique em <strong>🎙️ Ouvir e Ler</strong> para ler a frase.</span>`;
+        setReadingStatus('ready', 'Microfone OK! Clique em "Ouvir e Ler" para começar.');
+      } catch (err) {
+        const errName = err && err.name ? err.name : 'Erro';
+        const errMsg = err && err.message ? err.message : '';
+        let hint = 'Verifique as permissões do navegador e do Windows.';
+        if (errName === 'NotAllowedError' || errName === 'SecurityError') {
+          hint = isIframe
+            ? 'O iframe do Google Sites está bloqueando a permissão de microfone (falta <code>allow="microphone"</code>). Teste abrir o arquivo HTML diretamente no Chrome fora do Google Sites.'
+            : 'Permissão negada pelo Chrome ou pelo Windows. Clique no cadeado ao lado da URL e defina Microfone como Permitir.';
+        } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+          hint = 'Nenhum microfone encontrado no sistema. Confira se o microfone está conectado e selecionado em Som → Entrada no Windows.';
+        } else if (errName === 'NotReadableError') {
+          hint = 'O microfone está sendo usado por outro aplicativo ou driver travado.';
+        }
+
+        feedback.className = 'rounded-2xl p-4 text-sm sm:text-base font-semibold border bg-red-50 border-red-200 text-red-700';
+        feedback.innerHTML = `❌ <strong>Teste falhou (${errName}):</strong> ${errMsg}<br><span class="text-xs sm:text-sm font-normal">💡 ${hint} (Iframe: <strong>${isIframe ? 'Sim' : 'Não'}</strong>)</span>`;
+        setReadingStatus('error', `Bloqueio detectado (${errName}).`);
+      }
+    }
+
+    function pickClearEnglishVoice() {
+      if (!('speechSynthesis' in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      if (!voices.length) return null;
+      const preferredNames = [
+        'Google US English',
+        'Microsoft Aria Online (Natural) - English (United States)',
+        'Microsoft Jenny Online (Natural) - English (United States)',
+        'Microsoft Guy Online (Natural) - English (United States)',
+        'Samantha'
+      ];
+      for (const name of preferredNames) {
+        const match = voices.find(v => v.name === name);
+        if (match) return match;
+      }
+      const enUS = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('en-us'));
+      if (enUS) return enUS;
+      return voices.find(v => v.lang && v.lang.toLowerCase().startsWith('en')) || null;
+    }
+
+    function speakText(text) {
+      if (!('speechSynthesis' in window) || !text) return;
+      try {
+        window.speechSynthesis.cancel();
+        const cleanText = text.replace(/[*_#]+/g, '').trim();
+        const utter = new SpeechSynthesisUtterance(cleanText);
+        utter.lang = 'en-US';
+        utter.rate = 0.88;
+        utter.pitch = 1.02;
+        utter.volume = 1.0;
+
+        const chosenVoice = pickClearEnglishVoice();
+        if (chosenVoice) {
+          utter.voice = chosenVoice;
+        }
+
+        setTimeout(() => {
+          if (window.speechSynthesis.paused) {
+            window.speechSynthesis.resume();
+          }
+          window.speechSynthesis.speak(utter);
+        }, 40);
+      } catch (e) {}
+    }
+
+    if ('speechSynthesis' in window && typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+      window.speechSynthesis.onvoiceschanged = () => pickClearEnglishVoice();
+    }
+
+    function startVoiceInput() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        alert('Seu navegador não suporta ditado por voz aqui. Você pode digitar normalmente ou usar as dicas rápidas!');
+        return;
+      }
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'en-US';
+      recognition.start();
+      recognition.onresult = (event) => {
+        document.getElementById('chat-input').value = event.results[0][0].transcript;
+      };
+    }
+
+    function renderPronunciation() {
+      const list = document.getElementById('pronunciation-list');
+      list.innerHTML = '';
+      PRONUNCIATION_PHRASES.forEach(item => {
+        const safeText = item.text.replace(/'/g, "\'");
+        const card = document.createElement('div');
+        card.className = 'bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col justify-between gap-3';
+        card.innerHTML = `
+          <div>
+            <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">${item.unit}</span>
+            <p class="font-bold text-slate-800 text-sm mt-2">${item.text}</p>
+            <p class="text-xs text-slate-500 mt-1">${item.pt}</p>
+          </div>
+          <button onclick="speakText('${safeText}')" class="self-start px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition">🔊 Ouvir frase</button>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function renderBadges() {
+      const badges = [
+        { icon: '🔥', title: 'Primeiro Passo', desc: 'Completou a primeira conversa no app.', ok: state.completedUnits.length >= 1 },
+        { icon: '🍔', title: 'Mestre do Fast Food', desc: 'Concluiu a Unit 1: Ordering at a Fast Food Joint.', ok: state.completedUnits.includes(1) },
+        { icon: '🎬', title: 'Planejador Pro', desc: 'Concluiu a Unit 3: Making Weekend Plans.', ok: state.completedUnits.includes(3) },
+        { icon: '✈️', title: 'Viajante CNA', desc: 'Concluiu todas as 8 unidades disponíveis.', ok: state.completedUnits.length === UNITS.length }
+      ];
+      document.getElementById('badges-grid').innerHTML = badges.map(b => `
+        <div class="rounded-2xl p-4 border flex items-center gap-3 ${b.ok ? 'bg-white border-amber-200 shadow-sm' : 'bg-slate-50 border-slate-200 opacity-60'}">
+          <div class="w-11 h-11 rounded-2xl ${b.ok ? 'bg-amber-100' : 'bg-slate-200'} flex items-center justify-center text-2xl">${b.icon}</div>
+          <div>
+            <p class="font-extrabold text-sm text-slate-800">${b.title}</p>
+            <p class="text-xs text-slate-500">${b.desc}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderParents() {
+      const container = document.getElementById('parents-summary');
+      container.innerHTML = UNITS.map(u => {
+        const done = state.completedUnits.includes(u.id);
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-2xl p-3.5">
+            <div class="flex items-center gap-3">
+              <span class="text-2xl">${u.icon}</span>
+              <div>
+                <p class="font-bold text-sm text-slate-800">${u.title}</p>
+                <p class="text-xs text-slate-500">Objetivo: ${u.goal}</p>
+              </div>
+            </div>
+            <span class="text-xs font-extrabold px-3 py-1 rounded-full ${done ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${done ? 'Concluído (4/4 etapas)' : 'Pendente'}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function switchTab(tab) {
+      document.getElementById('view-chat').classList.add('hidden');
+      ['missions', 'pronunciation', 'quickread', 'xp', 'parents'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('tab-' + t);
+        if (t === tab) {
+          btn.className = 'tab-btn active-tab px-4 py-2 rounded-full text-xs font-bold transition flex items-center gap-1.5';
+        } else {
+          btn.className = 'tab-btn px-3.5 py-2 rounded-full text-xs font-semibold text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5';
+        }
+      });
+      if (tab === 'pronunciation') renderPronunciation();
+      if (tab === 'quickread') renderQuickRead();
+      if (tab === 'xp') { renderStats(); renderBadges(); }
+      if (tab === 'parents') renderParents();
+    }
+
+    function resetProgress() {
+      state = { ...defaultState, completedUnits: [1, 2] };
+      saveState();
+      renderStats();
+      renderUnits();
+      renderParents();
+    }
+
+    renderStats();
+    renderUnits();
+  </script>
+  <!-- Full-Screen Reading Aloud Practice Modal -->
+  <div id="reading-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white w-full max-w-4xl max-h-[92vh] rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-6 py-4 flex items-center justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-widest text-indigo-200">Desafio Final de Leitura em Voz Alta</span>
+          <h3 id="reading-modal-title" class="text-xl sm:text-2xl font-extrabold leading-tight">Unit 1: Reading Practice</h3>
+        </div>
+        <button onclick="closeReadingModal()" class="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold text-lg flex items-center justify-center transition" title="Fechar">✕</button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-6 sm:p-8 overflow-y-auto space-y-5 flex-1">
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3">
+          <div class="flex items-center gap-2">
+            <span id="reading-status-dot" class="w-3 h-3 rounded-full bg-slate-400"></span>
+            <p id="reading-status-text" class="text-sm font-bold text-slate-700">Clique em "Ouvir e Ler" para a IA escutar sua pronúncia.</p>
+          </div>
+          <span id="reading-progress-badge" class="text-xs font-extrabold px-3 py-1 rounded-full bg-indigo-100 text-indigo-700">Frase 1 de 4</span>
+        </div>
+
+        <!-- Big Text Container -->
+        <div id="reading-sentences-box" class="space-y-4 text-xl sm:text-2xl md:text-3xl leading-relaxed tracking-wide">
+          <!-- Sentences injected dynamically -->
+        </div>
+
+        <!-- Last Heard / Feedback Box -->
+        <div id="reading-feedback-box" class="hidden rounded-2xl p-4 text-sm sm:text-base font-semibold border"></div>
+      </div>
+
+      <!-- Modal Footer Controls -->
+      <div class="bg-slate-50 border-t border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="reading-listen-btn" onclick="startReadingRecognition()" class="px-5 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-extrabold text-sm sm:text-base shadow-md hover:opacity-95 transition flex items-center gap-2">
+            🎙️ Ouvir e Ler
+          </button>
+          <button type="button" onclick="speakCurrentReadingSentence()" class="px-4 py-3 rounded-2xl bg-white border border-slate-300 text-slate-700 font-bold text-sm hover:bg-slate-100 transition flex items-center gap-2">
+            🔊 Ouvir frase
+          </button>
+          <button type="button" onclick="testMicrophoneAccess()" class="px-4 py-3 rounded-2xl bg-amber-50 border border-amber-300 text-amber-800 font-bold text-sm hover:bg-amber-100 transition flex items-center gap-2">
+            🔧 Testar Microfone
+          </button>
+          <button type="button" onclick="skipCurrentReadingSentence()" class="px-4 py-3 rounded-2xl bg-slate-100 border border-slate-300 text-slate-700 font-bold text-sm hover:bg-slate-200 transition flex items-center gap-2">
+            ⏭️ Pular frase
+          </button>
+        </div>
+        <button type="button" id="reading-finish-btn" onclick="finishReadingAndReturn()" class="hidden px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md transition">
+          Concluir e Voltar ao Menu ✓
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Discreet Version Badge (bottom left) -->
+  <div class="fixed bottom-4 left-4 bg-white/80 backdrop-blur border border-slate-200/80 shadow-sm rounded-full px-2.5 py-1 text-[10px] font-mono font-bold text-slate-400 z-40 select-none" title="Versão atual do app">
+    v3.9 • 17/12/2026
+  </div>
+
+</body>
+</html>
